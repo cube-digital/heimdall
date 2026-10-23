@@ -102,9 +102,7 @@ jobs:
           context: .
           file: ${{ matrix.dockerfile }}
           push: true
-          tags: |
-            ${{ inputs.ecr-registry }}/${{ matrix.repository }}:${{ needs.manifest.outputs.short-sha }}
-            ${{ inputs.ecr-registry }}/${{ matrix.repository }}:latest
+          tags: ${{ inputs.ecr-registry }}/${{ matrix.repository }}:${{ needs.manifest.outputs.short-sha }}
           build-args: ${{ matrix.buildArgs }}
 
       - name: Attest image provenance
