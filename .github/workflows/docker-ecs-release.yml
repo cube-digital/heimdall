@@ -34,7 +34,7 @@ on:
         default: ""
 
 concurrency:
-  group: guardian-docker-ecs-release-${{ inputs.environment }}-${{ github.ref }}
+  group: guardian-docker-ecs-release-${{ inputs.environment }}
   cancel-in-progress: false
 
 jobs:
