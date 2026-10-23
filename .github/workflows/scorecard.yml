@@ -8,6 +8,10 @@ on:
         type: boolean
         default: true
 
+concurrency:
+  group: guardian-scorecard-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   scorecard:
     name: OpenSSF Scorecard

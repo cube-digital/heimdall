@@ -56,6 +56,10 @@ on:
         type: string
         default: reports/
 
+concurrency:
+  group: guardian-django-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     name: Django Quality Gate

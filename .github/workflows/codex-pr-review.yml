@@ -47,6 +47,10 @@ on:
       OPENAI_API_KEY:
         required: true
 
+concurrency:
+  group: guardian-codex-pr-review-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   codex-review:
     name: Codex PR Review

@@ -24,6 +24,10 @@ on:
         type: string
         default: p/default
 
+concurrency:
+  group: guardian-security-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   dependency-review:
     name: Dependency Review
