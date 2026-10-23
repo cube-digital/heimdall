@@ -57,7 +57,7 @@ on:
         default: reports/
 
 concurrency:
-  group: guardian-django-ci-${{ github.ref }}
+  group: guardian-django-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

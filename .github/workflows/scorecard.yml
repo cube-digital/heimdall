@@ -9,7 +9,7 @@ on:
         default: true
 
 concurrency:
-  group: guardian-scorecard-${{ github.ref }}
+  group: guardian-scorecard-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
