@@ -71,6 +71,11 @@ jobs:
 
 Start with `blocking: false`. Promote to blocking only after the team has measured useful findings versus noise.
 
+## Action Pinning Policy
+
+- GitHub-first-party actions (`actions/*`, `github/codeql-action/*`) stay on major-version tags (e.g. `@v4`). Renovate's `github-actions` group keeps them current.
+- Every other third-party action is pinned to a full commit SHA, with the tracked tag noted in a trailing comment (e.g. `docker/build-push-action@<sha> # v6`). Renovate's `helpers:pinGitHubActionDigests` preset keeps these digests current automatically.
+
 ## Versioning
 
 Tag stable releases:
