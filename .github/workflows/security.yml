@@ -74,6 +74,7 @@ jobs:
         uses: github/codeql-action/init@v3
         with:
           languages: ${{ matrix.language }}
+          queries: security-extended
 
       - name: Analyze
         uses: github/codeql-action/analyze@v3
@@ -93,14 +94,25 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run Semgrep
+      - name: Run Semgrep (configured ruleset)
         run: semgrep ci --config "${{ inputs.semgrep-config }}" --sarif --output semgrep.sarif
+
+      - name: Run Semgrep (OWASP Top Ten, advisory)
+        continue-on-error: true
+        run: semgrep ci --config p/owasp-top-ten --sarif --output semgrep-owasp.sarif
 
       - name: Upload SARIF
         if: always()
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: semgrep.sarif
+
+      - name: Upload OWASP SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep-owasp.sarif
+          category: semgrep-owasp-top-ten
 
   trivy:
     name: Trivy Repository Scan
