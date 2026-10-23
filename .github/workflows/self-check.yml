@@ -62,7 +62,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Validate renovate-base.json
         run: npx --yes --package renovate -- renovate-config-validator policies/renovate-base.json
