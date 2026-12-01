@@ -21,7 +21,7 @@ python3 conformance/run.py --case <id>
 python3 conformance/run.py
 ```
 
-The runner finds cases with the glob `conformance/rust/cases/*/case.toml`. It exits 0 when no case exists. It exits 1 when a check fails. A check is skipped, not failed, when its tool is not installed. For `cargo <sub>`, the tool is the `cargo-<sub>` binary.
+The runner finds cases with the glob `conformance/rust/cases/*/case.toml`. It exits 0 when no case exists. It exits 1 when a check fails. A check is skipped, not failed, when its tool is not installed. For a `cargo` command, the runner reads `cargo --list` once. It takes the first word after `cargo` that does not start with `+` or `-` as the subcommand. It skips the check only when `cargo` is missing or that subcommand is not in the list. The list includes built-in and external subcommands. For any other command, the tool is the first word.
 
 ## case.toml schema
 
@@ -41,4 +41,4 @@ expect_output = "unwrap"   # optional regex over combined stdout+stderr
 - `expect = "fail"` passes when the exit code is non-zero. `expect = "pass"` passes when the exit code is zero.
 - `expect_output` is optional. If set, `re.search` must match the combined stdout and stderr.
 
-The runner needs Python 3.11 or later (`tomllib`).
+The runner needs Python 3.11 or later (`tomllib`). On an older Python, it uses `tomli` if it is installed. Each check has a 900-second time limit. A check that exceeds it fails.

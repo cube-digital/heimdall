@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CHECK_TIMEOUT = 900  # seconds per check
 CASES_GLOB = os.path.join(ROOT, "conformance", "rust", "cases", "*", "case.toml")
 
 
@@ -35,29 +36,69 @@ def load_cases():
     return cases
 
 
-def required_tool(cmd):
+_CARGO_SUBS = None
+
+
+def cargo_subcommands():
+    """Return the set of cargo subcommands from `cargo --list`. Cached for the run."""
+    global _CARGO_SUBS
+    if _CARGO_SUBS is None:
+        subs = set()
+        try:
+            out = subprocess.run(
+                ["cargo", "--list"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                text=True, errors="replace", timeout=60,
+            ).stdout
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+        in_section = False
+        for line in out.splitlines():
+            if line.strip() == "Installed Commands:":
+                in_section = True
+            elif in_section and line[:1].isspace() and line.strip():
+                subs.add(line.split()[0])
+            elif in_section and line.strip():
+                in_section = False
+        _CARGO_SUBS = subs
+    return _CARGO_SUBS
+
+
+def missing_tool(cmd):
+    """Return the name of a missing tool, or None when the command can run."""
     try:
         tokens = shlex.split(cmd)
     except ValueError:
         tokens = cmd.split()
     if not tokens:
         return None
-    if tokens[0] == "cargo" and len(tokens) > 1 and not tokens[1].startswith("-"):
-        return "cargo-" + tokens[1]
-    return tokens[0]
+    if tokens[0] != "cargo":
+        return tokens[0] if shutil.which(tokens[0]) is None else None
+    if shutil.which("cargo") is None:
+        return "cargo"
+    for tok in tokens[1:]:
+        if tok.startswith(("+", "-")):
+            continue
+        return None if tok in cargo_subcommands() else "cargo " + tok
+    return None
 
 
 def run_check(case, check):
     """Return (status, detail). status is PASS, FAIL or SKIP."""
     cmd = check["cmd"]
     expect = check.get("expect", "pass")
-    tool = required_tool(cmd)
-    if tool and shutil.which(tool) is None:
+    tool = missing_tool(cmd)
+    if tool:
         return "SKIP", "%s not installed" % tool
-    proc = subprocess.run(
-        cmd, shell=True, cwd=case["_dir"],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-    )
+    try:
+        proc = subprocess.run(
+            cmd, shell=True, cwd=case["_dir"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, errors="replace", timeout=CHECK_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired as e:
+        partial = e.stdout.decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        tail = "\n".join(partial.splitlines()[-20:])
+        return "FAIL", "timed out after %ds\n--- last 20 lines ---\n%s" % (CHECK_TIMEOUT, tail)
     out = proc.stdout or ""
     problems = []
     if expect == "fail" and proc.returncode == 0:
