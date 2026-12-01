@@ -66,3 +66,35 @@ jobs:
 
       - name: Validate renovate-base.json
         run: npx --yes --package renovate -- renovate-config-validator policies/renovate-base.json
+
+  conformance:
+    name: Rust conformance suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2
+        with:
+          tool: cargo-deny
+
+      - name: Run conformance runner
+        run: python3 conformance/run.py
+
+      - name: Run conformance runner tests
+        run: python3 conformance/test_run.py
