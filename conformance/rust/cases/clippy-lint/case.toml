@@ -6,4 +6,4 @@ tier = "A"
 [[check]]
 cmd = "cargo clippy --quiet --all-targets -- -D warnings"
 expect = "fail"
-expect_output = "unwrap|clone"
+expect_output = "clippy::(unwrap.used|clone.on.copy)"

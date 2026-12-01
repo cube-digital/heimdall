@@ -6,3 +6,5 @@ tier = "A"
 [[check]]
 cmd = "cargo fmt --check"
 expect = "fail"
+expect_output = "Diff in "
+expect_output = "Diff in "

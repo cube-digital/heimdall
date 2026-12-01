@@ -6,3 +6,5 @@ publish = false
 
 [dependencies]
 chrono = "=0.4.19"
+
+[workspace]

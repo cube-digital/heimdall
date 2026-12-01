@@ -7,3 +7,5 @@ publish = false
 
 [dependencies]
 copyleft-dep = { path = "vendor/copyleft-dep" }
+
+[workspace]

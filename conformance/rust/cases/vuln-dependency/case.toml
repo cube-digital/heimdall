@@ -10,4 +10,4 @@ expect = "pass"
 [[check]]
 cmd = "cargo deny check advisories"
 expect = "fail"
-expect_output = "RUSTSEC|advisor"
+expect_output = "RUSTSEC-[0-9]{4}-[0-9]{4}"

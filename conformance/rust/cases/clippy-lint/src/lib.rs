@@ -1,3 +1,4 @@
+// Restriction lint, off by default: opted into so the unwrap defect fires. clone_on_copy fires by default.
 #![warn(clippy::unwrap_used)]
 
 pub fn parse_port(text: &str) -> u16 {
