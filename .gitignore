@@ -5,5 +5,6 @@ tmp/
 .env.*
 !.env.example
 
-conformance/rust/cases/*/Cargo.lock
-conformance/rust/cases/*/target/
+conformance/**/target/
+conformance/*/cases/*/Cargo.lock
+!conformance/rust/cases/clean/Cargo.lock
