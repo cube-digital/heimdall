@@ -29,14 +29,14 @@ on:
         type: string
         default: cargo test --locked --all-features
       # Teams that worry about a newly published advisory breaking CI overnight
-      # can pass `cargo deny check licenses bans sources` and run advisories on
-      # a schedule instead. This is the same advisory-first posture this repo
+      # can pass `check licenses bans sources` and run advisories on a
+      # schedule instead. This is the same advisory-first posture this repo
       # uses for Codex review and Scorecard.
-      deny-command:
-        description: cargo-deny arguments. Pass an empty string to skip.
+      deny-args:
+        description: cargo-deny arguments, e.g. `check licenses bans sources`. Empty string skips the dependency policy gate.
         required: false
         type: string
-        default: cargo deny check
+        default: check
 
 permissions:
   contents: read
@@ -53,7 +53,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: ${{ inputs.working-directory }}
+        working-directory: ${{ inputs.working-directory || '.' }}
 
     steps:
       - name: Checkout
@@ -70,7 +70,7 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: ${{ inputs.working-directory }}
+          workspaces: ${{ inputs.working-directory || '.' }}
 
       - name: Format check
         if: inputs.fmt-command != ''
@@ -86,7 +86,7 @@ jobs:
 
   deny:
     name: Cargo Deny
-    if: inputs.deny-command != ''
+    if: inputs.deny-args != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -96,15 +96,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # The action takes the part after `cargo deny`, so strip that prefix.
-      - name: Resolve cargo-deny arguments
-        id: deny
-        env:
-          DENY_COMMAND: ${{ inputs.deny-command }}
-        run: echo "command=${DENY_COMMAND#cargo deny }" >> "$GITHUB_OUTPUT"
-
       - name: Run cargo-deny
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
-          command: ${{ steps.deny.outputs.command }}
-          manifest-path: ${{ inputs.working-directory }}/Cargo.toml
+          command: ${{ inputs.deny-args }}
+          manifest-path: ${{ inputs.working-directory || '.' }}/Cargo.toml
