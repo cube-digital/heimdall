@@ -36,21 +36,29 @@ def load_cases():
     return cases
 
 
+_CARGO_PROBED = False
 _CARGO_SUBS = None
 
 
 def cargo_subcommands():
-    """Return the set of cargo subcommands from `cargo --list`. Cached for the run."""
-    global _CARGO_SUBS
-    if _CARGO_SUBS is None:
+    """Return the set of cargo subcommands from `cargo --list`, or None when unknown.
+
+    None means the probe failed (non-zero exit, timeout, or no parsable output).
+    Cached for the run, so the probe runs once.
+    """
+    global _CARGO_PROBED, _CARGO_SUBS
+    if not _CARGO_PROBED:
+        _CARGO_PROBED = True
         subs = set()
         try:
-            out = subprocess.run(
+            proc = subprocess.run(
                 ["cargo", "--list"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 text=True, errors="replace", timeout=60,
-            ).stdout
+            )
+            ok = proc.returncode == 0
+            out = proc.stdout or ""
         except (OSError, subprocess.SubprocessError):
-            out = ""
+            ok, out = False, ""
         in_section = False
         for line in out.splitlines():
             if line.strip() == "Installed Commands:":
@@ -59,7 +67,7 @@ def cargo_subcommands():
                 subs.add(line.split()[0])
             elif in_section and line.strip():
                 in_section = False
-        _CARGO_SUBS = subs
+        _CARGO_SUBS = subs if ok and subs else None
     return _CARGO_SUBS
 
 
@@ -78,7 +86,10 @@ def missing_tool(cmd):
     for tok in tokens[1:]:
         if tok.startswith(("+", "-")):
             continue
-        return None if tok in cargo_subcommands() else "cargo " + tok
+        subs = cargo_subcommands()
+        if subs is None:
+            return None  # subcommand list unknown: run the command, never skip
+        return None if tok in subs else "cargo " + tok
     return None
 
 
@@ -88,7 +99,7 @@ def run_check(case, check):
     expect = check.get("expect", "pass")
     tool = missing_tool(cmd)
     if tool:
-        return "SKIP", "%s not installed" % tool
+        return "SKIP", ("%s not installed" % tool) if tool == "cargo" or not tool.startswith("cargo ") else ("%s is not a cargo subcommand" % tool[6:])
     try:
         proc = subprocess.run(
             cmd, shell=True, cwd=case["_dir"],

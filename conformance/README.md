@@ -37,6 +37,7 @@ expect = "fail"       # "pass" | "fail"
 expect_output = "unwrap"   # optional regex over combined stdout+stderr
 ```
 
+- `cmd` must begin with the tool name. Do not put an environment variable prefix or shell chaining before it. The runner reads only the first word.
 - `cmd` runs with `shell=True`. Its working directory is the case directory.
 - `expect = "fail"` passes when the exit code is non-zero. `expect = "pass"` passes when the exit code is zero.
 - `expect_output` is optional. If set, `re.search` must match the combined stdout and stderr.
