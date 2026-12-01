@@ -66,3 +66,43 @@ jobs:
 
       - name: Validate renovate-base.json
         run: npx --yes --package renovate -- renovate-config-validator policies/renovate-base.json
+
+  rust-ci-positive-control:
+    name: Rust CI positive control
+    # Calls the shipped reusable workflow with its real defaults against the known-good case.
+    # If rust-ci.yml loses a gate or breaks a default, this job goes red.
+    uses: ./.github/workflows/rust-ci.yml
+    with:
+      working-directory: conformance/rust/cases/clean
+
+  conformance:
+    name: Rust conformance suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2
+        with:
+          tool: cargo-deny
+
+      - name: Run conformance runner
+        run: python3 conformance/run.py --no-skip --expect-cases 6
+
+      - name: Run conformance runner tests
+        run: python3 conformance/test_run.py

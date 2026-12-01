@@ -19,6 +19,7 @@ This repository is intended to be versioned and consumed by application reposito
   codex-pr-review.yml        Reusable custom Codex PR review agent
   security.yml               Reusable dependency/SAST/filesystem security gate
   docker-ecs-release.yml     Reusable Docker build, push, attestation, ECS release
+  rust-ci.yml                Reusable CI for Rust: rustfmt, clippy, tests, cargo-deny
   scorecard.yml              Reusable scheduled OpenSSF Scorecard workflow
 
 docs/
@@ -28,6 +29,11 @@ docs/
     onboarding.md              Dispatcher: order to read/use the guides below
     QA_TEST_GENERATION_GUIDE.md  How to analyze a repo and generate real tests
     WRAPPER_GENERATION_GUIDE.md  How to generate project-side CI/AGENTS.md wrappers
+
+conformance/
+  run.py                     Runner for the conformance suite
+  rust/cases/<case>/         Fixture crates that each CI gate must accept or reject
+                             (see conformance/README.md)
 
 policies/
   dependency-review.yml      Baseline dependency policy
