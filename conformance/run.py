@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Conformance runner. Discovers conformance/rust/cases/*/case.toml and runs each check."""
+"""Conformance runner. Discovers conformance/<lang>/cases/*/case.toml and runs each check."""
 import argparse
 import glob
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECK_TIMEOUT = 900  # seconds per check
-CASES_GLOB = os.path.join(ROOT, "conformance", "rust", "cases", "*", "case.toml")
+CASES_GLOB = os.path.join(ROOT, "conformance", "*", "cases", "*", "case.toml")
 
 
 def load_toml(path):
@@ -30,8 +29,13 @@ def load_cases():
     cases = []
     for path in sorted(glob.glob(CASES_GLOB)):
         data = load_toml(path)
-        data.setdefault("id", os.path.basename(os.path.dirname(path)))
-        data["_dir"] = os.path.dirname(path)
+        case_dir = os.path.dirname(path)
+        lang = os.path.basename(os.path.dirname(os.path.dirname(case_dir)))
+        data.setdefault("id", os.path.basename(case_dir))
+        data["_lang"] = lang
+        data["_bare_id"] = data["id"]
+        data["id"] = "%s/%s" % (lang, data["id"])
+        data["_dir"] = case_dir
         cases.append(data)
     return cases
 
@@ -111,12 +115,21 @@ def missing_tool(cmd):
     return None
 
 
+CASE_KEYS = {"id", "description", "gate", "tier", "check"}
+CHECK_KEYS = {"cmd", "expect", "expect_output"}
+
+
 def run_check(case, check):
     """Return (status, detail). status is PASS, FAIL or SKIP."""
-    cmd = check["cmd"]
+    unknown = sorted(set(check) - CHECK_KEYS)
+    if unknown:
+        return "FAIL", "unknown [[check]] key(s): %s" % ", ".join(unknown)
+    cmd = check.get("cmd")
     expect = check.get("expect", "pass")
     if not isinstance(cmd, str) or not cmd.strip():
         return "FAIL", "empty cmd"
+    if expect == "fail" and not check.get("expect_output"):
+        return "FAIL", "expect = \"fail\" requires a non-empty expect_output (an exit code alone proves nothing)"
     reason = missing_tool(cmd)
     if reason:
         return "SKIP", reason
@@ -149,6 +162,11 @@ def run_check(case, check):
 
 def run_case(case):
     """Return a list of (status, detail) for the case, one per check."""
+    unknown = sorted(k for k in case if k not in CASE_KEYS and not k.startswith("_"))
+    if unknown:
+        return [("FAIL", "unknown case key(s): %s" % ", ".join(unknown))]
+    if case.get("tier", "A") != "A":
+        return [("FAIL", "tier %r is not implemented (only \"A\")" % (case["tier"],))]
     checks = case.get("check", [])
     if not checks:
         return [("FAIL", "case %s declares no [[check]]" % case["id"])]
@@ -158,21 +176,36 @@ def run_case(case):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--list", action="store_true", help="print case ids and exit")
-    ap.add_argument("--case", help="run one case by id")
+    ap.add_argument("--case", help="run one case by id (<lang>/<id>, or a bare id if unambiguous)")
+    ap.add_argument("--lang", help="run only cases of one language directory")
+    ap.add_argument("--no-skip", action="store_true",
+                    help="treat every SKIP as a FAIL (use in CI)")
+    ap.add_argument("--expect-cases", type=int, metavar="N",
+                    help="fail when the number of discovered cases is not N")
     ap.add_argument("--allow-empty", action="store_true",
                     help="exit 0 when no case is found (bootstrap only)")
     args = ap.parse_args()
 
     cases = load_cases()
+    if args.expect_cases is not None and len(cases) != args.expect_cases:
+        print("error: expected %d cases, discovered %d" % (args.expect_cases, len(cases)),
+              file=sys.stderr)
+        return 1
+    if args.lang:
+        cases = [c for c in cases if c["_lang"] == args.lang]
+    if args.case:
+        cases = [c for c in cases if args.case in (c["id"], c["_bare_id"])]
+        if not cases:
+            print("error: no case with id %r" % args.case, file=sys.stderr)
+            return 2
+        if len(cases) > 1:
+            print("error: id %r is ambiguous: %s" % (args.case, ", ".join(c["id"] for c in cases)),
+                  file=sys.stderr)
+            return 2
     if args.list:
         for c in cases:
             print(c["id"])
         return 0
-    if args.case:
-        cases = [c for c in cases if c["id"] == args.case]
-        if not cases:
-            print("error: no case with id %r" % args.case, file=sys.stderr)
-            return 2
     if not cases:
         print("0 cases found")
         if args.allow_empty:
@@ -183,11 +216,17 @@ def main():
     counts = {"PASS": 0, "FAIL": 0, "SKIP": 0}
     skipped = []
     for case in cases:
-        for status, detail in run_case(case):
+        checks = case.get("check", [])
+        for i, (status, detail) in enumerate(run_case(case), 1):
+            if status == "SKIP" and args.no_skip:
+                status, detail = "FAIL", "skipped under --no-skip: " + detail
             counts[status] += 1
-            print("%s %s %s" % (status, case["id"], case.get("gate", "-")))
+            label = case.get("gate", "-")
+            if len(checks) >= i and isinstance(checks[i - 1].get("cmd"), str):
+                label += ": " + checks[i - 1]["cmd"]
+            print("%s %s #%d %s" % (status, case["id"], i, label))
             if status == "SKIP":
-                skipped.append("%s (%s)" % (case["id"], detail))
+                skipped.append("%s #%d (%s)" % (case["id"], i, detail))
             elif status == "FAIL":
                 print(detail)
     print("summary: %d PASS, %d FAIL, %d SKIP" % (counts["PASS"], counts["FAIL"], counts["SKIP"]))
