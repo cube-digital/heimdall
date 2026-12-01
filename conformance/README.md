@@ -21,7 +21,7 @@ python3 conformance/run.py --case <id>
 python3 conformance/run.py
 ```
 
-The runner finds cases with the glob `conformance/rust/cases/*/case.toml`. It exits 0 when no case exists. It exits 1 when a check fails. A check is skipped, not failed, when its tool is not installed. For a `cargo` command, the runner reads `cargo --list` once. It takes the first word after `cargo` that does not start with `+` or `-` as the subcommand. It skips the check only when `cargo` is missing or that subcommand is not in the list. The list includes built-in and external subcommands. For any other command, the tool is the first word.
+The runner finds cases with the glob `conformance/rust/cases/*/case.toml`. It exits 1 when no case exists, unless you pass `--allow-empty`. Only the bootstrap uses that flag. It exits 1 when a check fails. A check is skipped, not failed, when its tool is not installed. For a `cargo` command, the runner reads `cargo --list` once. It takes the first word after `cargo` that does not start with `+` as the subcommand. If a word that starts with `-` comes first, the subcommand is ambiguous and the check runs. It skips the check only when `cargo` is missing, or when the subcommand is clear and not in the list. The list includes built-in and external subcommands. For any other command, the runner skips only when the first word has no `=` and is not on PATH. A case with no `[[check]]` fails. An empty `cmd` fails.
 
 ## case.toml schema
 

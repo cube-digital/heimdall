@@ -72,24 +72,32 @@ def cargo_subcommands():
 
 
 def missing_tool(cmd):
-    """Return the name of a missing tool, or None when the command can run."""
+    """Return a skip reason when absence is proven, else None (run the command).
+
+    Conservative: any ambiguity means run the command.
+    """
     try:
         tokens = shlex.split(cmd)
     except ValueError:
-        tokens = cmd.split()
+        return None
     if not tokens:
         return None
-    if tokens[0] != "cargo":
-        return tokens[0] if shutil.which(tokens[0]) is None else None
+    first = tokens[0]
+    if first != "cargo":
+        if "=" not in first and shutil.which(first) is None:
+            return "%s not found on PATH" % first
+        return None
     if shutil.which("cargo") is None:
-        return "cargo"
+        return "cargo not found on PATH"
     for tok in tokens[1:]:
-        if tok.startswith(("+", "-")):
+        if tok.startswith("-"):
+            return None  # a flag may take a value: subcommand is ambiguous
+        if tok.startswith("+"):
             continue
         subs = cargo_subcommands()
-        if subs is None:
-            return None  # subcommand list unknown: run the command, never skip
-        return None if tok in subs else "cargo " + tok
+        if subs is None or tok in subs:
+            return None  # list unknown, or subcommand known: run
+        return "%s is not a cargo subcommand" % tok
     return None
 
 
@@ -97,9 +105,11 @@ def run_check(case, check):
     """Return (status, detail). status is PASS, FAIL or SKIP."""
     cmd = check["cmd"]
     expect = check.get("expect", "pass")
-    tool = missing_tool(cmd)
-    if tool:
-        return "SKIP", ("%s not installed" % tool) if tool == "cargo" or not tool.startswith("cargo ") else ("%s is not a cargo subcommand" % tool[6:])
+    if not isinstance(cmd, str) or not cmd.strip():
+        return "FAIL", "empty cmd"
+    reason = missing_tool(cmd)
+    if reason:
+        return "SKIP", reason
     try:
         proc = subprocess.run(
             cmd, shell=True, cwd=case["_dir"],
@@ -131,6 +141,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--list", action="store_true", help="print case ids and exit")
     ap.add_argument("--case", help="run one case by id")
+    ap.add_argument("--allow-empty", action="store_true",
+                    help="exit 0 when no case is found (bootstrap only)")
     args = ap.parse_args()
 
     cases = load_cases()
@@ -145,12 +157,21 @@ def main():
             return 2
     if not cases:
         print("0 cases found")
-        return 0
+        if args.allow_empty:
+            return 0
+        print("error: no cases found; pass --allow-empty only for bootstrap", file=sys.stderr)
+        return 1
 
     counts = {"PASS": 0, "FAIL": 0, "SKIP": 0}
     skipped = []
     for case in cases:
-        for check in case.get("check", []):
+        checks = case.get("check", [])
+        if not checks:
+            counts["FAIL"] += 1
+            print("FAIL %s %s" % (case["id"], case.get("gate", "-")))
+            print("case %s declares no [[check]]" % case["id"])
+            continue
+        for check in checks:
             status, detail = run_check(case, check)
             counts[status] += 1
             print("%s %s %s" % (status, case["id"], case.get("gate", "-")))
