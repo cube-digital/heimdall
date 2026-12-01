@@ -21,7 +21,7 @@ python3 conformance/run.py --case <id>
 python3 conformance/run.py
 ```
 
-The runner finds cases with the glob `conformance/rust/cases/*/case.toml`. It exits 1 when no case exists, unless you pass `--allow-empty`. Only the bootstrap uses that flag. It exits 1 when a check fails. A check is skipped, not failed, when its tool is not installed. For a `cargo` command, the runner reads `cargo --list` once. It takes the first word after `cargo` that does not start with `+` as the subcommand. If a word that starts with `-` comes first, the subcommand is ambiguous and the check runs. It skips the check only when `cargo` is missing, or when the subcommand is clear and not in the list. The list includes built-in and external subcommands. For any other command, the runner skips only when the first word has no `=` and is not on PATH. A case with no `[[check]]` fails. An empty `cmd` fails.
+The runner finds cases with the glob `conformance/rust/cases/*/case.toml`. It exits 1 when no case exists, unless you pass `--allow-empty`. Only the bootstrap uses that flag. It exits 1 when a check fails. A check is skipped, not failed, only when the runner can prove the tool is absent from clean, plain words. If `cmd` contains any shell metacharacter (`;` `&` `|` `(` `)` `<` `>` `$` backtick `!` `{` `}` `\` newline, or a quote), the check runs. For a `cargo` command, the runner reads `cargo --list` once. If that probe fails, the check runs. A `-` word before the subcommand makes it ambiguous, so the check runs. The runner skips only when `cargo` is not on PATH, or when the plain subcommand (`[a-z0-9][a-z0-9_-]*`) is not in the list. For any other command, the runner skips only when the first word is plain (`[A-Za-z0-9_+.-]+`, no `/`), is not a shell builtin or reserved word, and is not on PATH. A case with no `[[check]]` fails. An empty `cmd` fails.
 
 ## case.toml schema
 
@@ -43,3 +43,11 @@ expect_output = "unwrap"   # optional regex over combined stdout+stderr
 - `expect_output` is optional. If set, `re.search` must match the combined stdout and stderr.
 
 The runner needs Python 3.11 or later (`tomllib`). On an older Python, it uses `tomli` if it is installed. Each check has a 900-second time limit. A check that exceeds it fails.
+
+## Tests
+
+```
+python3 conformance/test_run.py
+```
+
+The tests use plain `assert`. They mock `PATH` lookups, so they do not depend on the host platform.

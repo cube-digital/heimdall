@@ -71,20 +71,28 @@ def cargo_subcommands():
     return _CARGO_SUBS
 
 
+SHELL_META = set(";&|()<>$`!{}\\\n\"'")
+SHELL_WORDS = {"cd", "export", "set", "source", ".", "exit", "if", "then", "fi",
+               "time", "eval", "exec"}
+PLAIN_TOOL = re.compile(r"^[A-Za-z0-9_+.-]+$")
+PLAIN_SUB = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
+
 def missing_tool(cmd):
     """Return a skip reason when absence is proven, else None (run the command).
 
-    Conservative: any ambiguity means run the command.
+    A skip needs clean, plain-word proof of absence. Any shell syntax or
+    ambiguity means run the command.
     """
-    try:
-        tokens = shlex.split(cmd)
-    except ValueError:
+    if any(ch in SHELL_META for ch in cmd):
         return None
+    tokens = cmd.split()
     if not tokens:
         return None
     first = tokens[0]
     if first != "cargo":
-        if "=" not in first and shutil.which(first) is None:
+        if (PLAIN_TOOL.match(first) and first not in SHELL_WORDS
+                and shutil.which(first) is None):
             return "%s not found on PATH" % first
         return None
     if shutil.which("cargo") is None:
@@ -94,6 +102,8 @@ def missing_tool(cmd):
             return None  # a flag may take a value: subcommand is ambiguous
         if tok.startswith("+"):
             continue
+        if not PLAIN_SUB.match(tok):
+            return None
         subs = cargo_subcommands()
         if subs is None or tok in subs:
             return None  # list unknown, or subcommand known: run
@@ -137,6 +147,14 @@ def run_check(case, check):
     return "FAIL", "; ".join(problems) + "\n--- last 20 lines ---\n" + tail
 
 
+def run_case(case):
+    """Return a list of (status, detail) for the case, one per check."""
+    checks = case.get("check", [])
+    if not checks:
+        return [("FAIL", "case %s declares no [[check]]" % case["id"])]
+    return [run_check(case, check) for check in checks]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--list", action="store_true", help="print case ids and exit")
@@ -165,14 +183,7 @@ def main():
     counts = {"PASS": 0, "FAIL": 0, "SKIP": 0}
     skipped = []
     for case in cases:
-        checks = case.get("check", [])
-        if not checks:
-            counts["FAIL"] += 1
-            print("FAIL %s %s" % (case["id"], case.get("gate", "-")))
-            print("case %s declares no [[check]]" % case["id"])
-            continue
-        for check in checks:
-            status, detail = run_check(case, check)
+        for status, detail in run_case(case):
             counts[status] += 1
             print("%s %s %s" % (status, case["id"], case.get("gate", "-")))
             if status == "SKIP":
