@@ -6,4 +6,4 @@ tier = "A"
 [[check]]
 cmd = "cargo deny check licenses"
 expect = "fail"
-expect_output = "AGPL|license"
+expect_output = "AGPL"
