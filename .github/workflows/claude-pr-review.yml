@@ -145,7 +145,7 @@ jobs:
             echo "Invalid model input."
             exit 1
           fi
-          schema='{"type":"object","properties":{"verdict":{"type":"string","enum":["no_blocking_findings","review_recommended","action_required"]},"review_markdown":{"type":"string"}},"required":["verdict","review_markdown"],"additionalProperties":false}'
+          schema='{"type":"object","properties":{"verdict":{"type":"string","enum":["no_blocking_findings","review_recommended","action_required"]},"review_markdown":{"type":"string"},"files_reviewed":{"type":"array","items":{"type":"string"}}},"required":["verdict","review_markdown","files_reviewed"],"additionalProperties":false}'
           {
             echo 'args<<CLAUDE_ARGS_EOF'
             if [ -n "$MODEL" ]; then
@@ -153,7 +153,11 @@ jobs:
             fi
             echo '--permission-mode default'
             echo '--allowedTools "Read,Glob,Grep"'
-            echo '--disallowedTools "Read(//proc/**),Read(//home/**),Read(//run/**),Read(.git/**),Read(**/.git/**),Grep(//proc/**),Grep(//home/**),Grep(//run/**),Grep(.git/**),Grep(**/.git/**),Glob(//proc/**),Glob(//home/**),Glob(//run/**),Glob(.git/**),Glob(**/.git/**)"'
+            # Do not deny //home/** wholesale. GitHub Actions checks the repository
+            # out under /home/runner/work/<repo>/<repo>, so that rule denies the
+            # workspace and the model reads nothing. Deny only dotfile directories
+            # that cannot overlap the checkout. /proc holds ANTHROPIC_API_KEY.
+            echo '--disallowedTools "Read(//proc/**),Read(//run/**),Read(//home/*/.ssh/**),Read(//home/*/.config/**),Read(//home/*/.docker/**),Read(//home/*/.aws/**),Read(.git/**),Read(**/.git/**),Grep(//proc/**),Grep(//run/**),Grep(//home/*/.ssh/**),Grep(//home/*/.config/**),Grep(//home/*/.docker/**),Grep(//home/*/.aws/**),Grep(.git/**),Grep(**/.git/**),Glob(//proc/**),Glob(//run/**),Glob(//home/*/.ssh/**),Glob(//home/*/.config/**),Glob(//home/*/.docker/**),Glob(//home/*/.aws/**),Glob(.git/**),Glob(**/.git/**)"'
             echo "--json-schema '$schema'"
             echo 'CLAUDE_ARGS_EOF'
           } >> "$GITHUB_OUTPUT"
@@ -202,7 +206,13 @@ jobs:
             If a problem is in code that the PR did not touch, mark it
             `Pre-existing`. Report it only if it affects the changed behavior.
 
-            Return your answer as structured output with two fields.
+            Return your answer as structured output with three fields.
+
+            `files_reviewed` is an array of the repository-relative paths that you
+            actually read from the diff, for example `src/app/views.py`. Use the
+            exact paths from `changed-files.txt`. Do not list a file that you did
+            not read. The workflow fails the review if this list is empty or names
+            no changed file.
 
             `verdict` is one of:
             - `no_blocking_findings`
@@ -253,6 +263,14 @@ jobs:
           # "Build Claude args" step. This workflow owns the comment, not the model.
           claude_args: ${{ steps.claude-args.outputs.args }}
 
+      # Advisory mode means findings do not block. It does not mean a reviewer
+      # that never ran is acceptable. This step fails regardless of `blocking`.
+      - name: Require review output
+        if: steps.run-claude.outputs.structured_output == ''
+        run: |
+          echo "::error::The review did not run. The action returned no structured_output. This is not a clean review. It is not the same as a review that ran and found nothing."
+          exit 1
+
       - name: Read verdict
         id: verdict
         if: steps.run-claude.outputs.structured_output != ''
@@ -264,6 +282,16 @@ jobs:
             action_required|no_blocking_findings|review_recommended) ;;
             *) echo "Invalid verdict: $verdict"; exit 1 ;;
           esac
+          # A review that read nothing cannot name real changed files.
+          count=$(printf '%s' "$OUTPUT" | jq -r '(.files_reviewed // []) | length')
+          matched=0
+          while IFS= read -r f; do
+            if grep -Fxq -- "$f" .claude-review/changed-files.txt; then matched=1; break; fi
+          done < <(printf '%s' "$OUTPUT" | jq -r '(.files_reviewed // [])[]')
+          if [ "$count" -eq 0 ] || [ "$matched" -eq 0 ]; then
+            echo "::error::The review produced no evidence of having read the diff. files_reviewed is empty or names no file in changed-files.txt. The review was not posted."
+            exit 1
+          fi
           echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
           printf '%s' "$OUTPUT" | jq -r '.review_markdown // empty' > .claude-review/review.md
           echo "Verdict: ${verdict:-<none>}"
