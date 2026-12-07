@@ -1,0 +1,9 @@
+id = "lint-issue"
+description = "A discarded error return must be rejected by golangci-lint (errcheck linter)"
+gate = "lint"
+tier = "A"
+
+[[check]]
+cmd = "golangci-lint run"
+expect = "fail"
+expect_output = "errcheck"
