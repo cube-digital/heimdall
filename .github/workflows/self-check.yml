@@ -64,8 +64,8 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Validate renovate-base.json
-        run: npx --yes --package renovate -- renovate-config-validator policies/renovate-base.json
+      - name: Validate Renovate configs
+        run: npx --yes --package renovate -- renovate-config-validator policies/renovate-base.json renovate.json
 
   rust-ci-positive-control:
     name: Rust CI positive control

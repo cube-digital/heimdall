@@ -9,7 +9,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Track the golangci-lint version pinned in go-ci.yml and self-check.yml",
+      "description": "Track the golangci-lint version pinned in go-ci.yml and self-check.yml. Key is managerFilePatterns, not fileMatch: current Renovate (45.x, what CI resolves) requires it. An old cached npx Renovate (37.x) rejects it. Clear the npx cache, do not change the key.",
       "matchStrings": [
         "go install github\\.com/golangci/golangci-lint/v2/cmd/golangci-lint@(?<currentValue>v[0-9][^\\s]*)"
       ],
@@ -21,7 +21,7 @@
     },
     {
       "customType": "regex",
-      "description": "Track the govulncheck version pinned in go-ci.yml and self-check.yml",
+      "description": "Track the govulncheck version pinned in go-ci.yml and self-check.yml. Key is managerFilePatterns, not fileMatch: current Renovate (45.x, what CI resolves) requires it. An old cached npx Renovate (37.x) rejects it. Clear the npx cache, do not change the key.",
       "matchStrings": [
         "go install golang\\.org/x/vuln/cmd/govulncheck@(?<currentValue>v[0-9][^\\s]*)"
       ],
