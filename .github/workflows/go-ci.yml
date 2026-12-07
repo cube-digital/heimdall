@@ -1,0 +1,141 @@
+name: Reusable Go CI
+
+on:
+  workflow_call:
+    inputs:
+      go-version:
+        description: Go toolchain version or channel.
+        required: false
+        type: string
+        default: "stable"
+      working-directory:
+        description: Directory that holds the Go module. Use it for monorepos.
+        required: false
+        type: string
+        default: "."
+      fmt-command:
+        description: Formatting check command. Pass an empty string to skip.
+        required: false
+        type: string
+        default: golangci-lint fmt --diff
+      vet-command:
+        description: Vet command. Pass an empty string to skip.
+        required: false
+        type: string
+        default: go vet ./...
+      lint-command:
+        description: Lint command. Pass an empty string to skip.
+        required: false
+        type: string
+        default: golangci-lint run
+      test-command:
+        description: Test command. Pass an empty string to skip.
+        required: false
+        type: string
+        default: go test ./...
+      # The race detector roughly doubles test time. A team can pass an empty
+      # string here and run this gate on a schedule instead of on every PR.
+      race-command:
+        description: Race detector test command. Pass an empty string to skip.
+        required: false
+        type: string
+        default: go test -race ./...
+      vuln-command:
+        description: Vulnerability scan command. Pass an empty string to skip.
+        required: false
+        type: string
+        default: govulncheck ./...
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guardian-go-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Go Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory || '.' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ inputs.go-version }}
+          # go.mod always exists. go.sum is absent in dependency-free modules.
+          cache-dependency-path: |
+            ${{ inputs.working-directory || '.' }}/go.mod
+            ${{ inputs.working-directory || '.' }}/go.sum
+
+      # This step installs the binary only. It does not run the linter.
+      # The action golangci/golangci-lint-action runs the linter itself, so
+      # lint-command would not control what runs. The pinned version keeps
+      # the gate reproducible.
+      - name: Install golangci-lint
+        if: inputs.fmt-command != '' || inputs.lint-command != ''
+        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+
+      - name: Format check
+        if: inputs.fmt-command != ''
+        run: ${{ inputs.fmt-command }}
+
+      - name: Vet
+        if: inputs.vet-command != ''
+        run: ${{ inputs.vet-command }}
+
+      - name: Lint
+        if: inputs.lint-command != ''
+        run: ${{ inputs.lint-command }}
+
+      - name: Test
+        if: inputs.test-command != ''
+        run: ${{ inputs.test-command }}
+
+      - name: Race test
+        if: inputs.race-command != ''
+        run: ${{ inputs.race-command }}
+
+  vuln:
+    name: Go Vulnerability Scan
+    if: inputs.vuln-command != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory || '.' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ inputs.go-version }}
+          # go.mod always exists. go.sum is absent in dependency-free modules.
+          cache-dependency-path: |
+            ${{ inputs.working-directory || '.' }}/go.mod
+            ${{ inputs.working-directory || '.' }}/go.sum
+
+      # govulncheck is installed by version, not by SHA. The version pin keeps
+      # the gate reproducible. Renovate tracks it: see the govulncheck rule in
+      # renovate.json. A SHA pin would need a manual bump for each release.
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+
+      - name: Run govulncheck
+        run: ${{ inputs.vuln-command }}

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for conformance/run.py. Plain asserts. Run: python3 conformance/test_run.py"""
 import os
+import re
 import sys
 import tempfile
 from unittest import mock
@@ -101,6 +102,47 @@ def test_strict_schema_rules():
     assert outcome({"cmd": "x", "expect": "fail", "expect_ouput": "a"}, 1, "a") == "FAIL"
     assert run.run_case(dict(case, bogus=1, check=[{"cmd": "x"}]))[0][0] == "FAIL"
     assert run.run_case(dict(case, tier="B", check=[{"cmd": "x"}]))[0][0] == "FAIL"
+
+
+def workflow_defaults(lang):
+    """Map each gate input to its default in .github/workflows/<lang>-ci.yml.
+    Regex over the YAML text on purpose: this file has no PyYAML dependency."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    text = open(os.path.join(root, ".github", "workflows", lang + "-ci.yml")).read()
+    found = {}
+    for m in re.finditer(r"(?m)^      ([a-z-]+-(?:command|args)):\n((?:        .*\n)+)", text):
+        d = re.search(r"(?m)^        default:\s*(.+?)\s*$", m.group(2))
+        if d:
+            found[m.group(1)] = d.group(1).strip("\"'")
+    return found
+
+
+def test_workflow_defaults_match_clean_case_commands():
+    # Without this binding, a workflow default can be weakened (for example to
+    # `echo ok`) and both the positive control and the conformance run stay green.
+    # Explicit mapping from workflow input to the clean-case command it must equal.
+    # `deny-args` is an argument string: the case runs it as `cargo deny <args>`.
+    wrap = {"rust": {"deny-args": "cargo deny {}"}}
+    for lang in ("rust", "go"):
+        defaults = workflow_defaults(lang)
+        gates = {k: wrap.get(lang, {}).get(k, "{}").format(v) for k, v in defaults.items()
+                 if k.endswith("-command") or k in wrap.get(lang, {})}
+        assert gates, "no gate defaults found in %s-ci.yml" % lang
+        wf = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               ".github", "workflows", lang + "-ci.yml")).read()
+        for name in sorted(gates):
+            # A default is dead if no step runs it. Deleting a step must fail too.
+            assert "run: ${{ inputs.%s }}" % name in wf or "command: ${{ inputs.%s }}" % name in wf, (
+                "%s-ci.yml has no step that runs inputs.%s" % (lang, name))
+        case = [c for c in run.load_cases() if c["id"] == lang + "/clean"][0]
+        cmds = {c["cmd"] for c in case["check"] if c.get("expect") == "pass"}
+        for name, value in sorted(gates.items()):
+            assert value in cmds, (
+                "%s-ci.yml default of %s is %r, but %s/clean/case.toml has no such cmd (has %s)"
+                % (lang, name, value, lang, sorted(cmds)))
+        for cmd in sorted(cmds - set(gates.values())):
+            assert False, ("%s/clean/case.toml cmd %r matches no default in %s-ci.yml"
+                           % (lang, cmd, lang))
 
 
 def test_discovery_covers_every_language_dir():

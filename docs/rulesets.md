@@ -20,6 +20,7 @@ Recommended rules:
   - `Django Quality Gate` for Django projects.
   - `Security Gate`.
   - `Rust Quality Gate` and `Cargo Deny` for Rust projects that use `rust-ci.yml`. Mark both as required. A gate that is not required does not need to report for a pull request to merge.
+  - `Go Quality Gate` and `Go Vulnerability Scan` for Go projects that use `go-ci.yml`. Mark both as required. The scan job is skipped when `vuln-command` is empty. Skip it in the ruleset too in that case.
   - When a wrapper workflow calls a reusable workflow, GitHub reports the check name as `<caller job id> / <job name>`, for example `rust / Rust Quality Gate`. Require that exact name.
 - Require branches to be up to date before merging if your team can tolerate the extra queue time.
 - Block force pushes.

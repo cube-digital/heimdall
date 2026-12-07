@@ -1,0 +1,28 @@
+id = "clean"
+description = "A formatted, vetted, tested Go module must pass every gate. This is the false-positive guard."
+gate = "all"
+tier = "A"
+
+[[check]]
+cmd = "golangci-lint fmt --diff"
+expect = "pass"
+
+[[check]]
+cmd = "go vet ./..."
+expect = "pass"
+
+[[check]]
+cmd = "golangci-lint run"
+expect = "pass"
+
+[[check]]
+cmd = "go test ./..."
+expect = "pass"
+
+[[check]]
+cmd = "go test -race ./..."
+expect = "pass"
+
+[[check]]
+cmd = "govulncheck ./..."
+expect = "pass"

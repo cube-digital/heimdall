@@ -1,0 +1,9 @@
+id = "failing-test"
+description = "A test with a deliberately false assertion must fail go test (test gate)"
+gate = "test"
+tier = "A"
+
+[[check]]
+cmd = "go test ./..."
+expect = "fail"
+expect_output = "--- FAIL"
