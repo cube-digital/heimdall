@@ -38,14 +38,6 @@ on:
         required: false
         type: string
         default: claude-opus-5-5
-      claude-args:
-        description: >-
-          Extra arguments appended to the Claude CLI invocation. Escape hatch only.
-          The workflow already sets --model, --permission-mode and --allowedTools;
-          do not pass tool-granting flags here without understanding the note below.
-        required: false
-        type: string
-        default: ""
     secrets:
       ANTHROPIC_API_KEY:
         required: true
@@ -76,6 +68,12 @@ jobs:
           ref: refs/pull/${{ github.event.pull_request.number }}/merge
           fetch-depth: 0
           persist-credentials: false
+
+      # The checkout is contributor-controlled. Project settings can define hooks
+      # and apiKeyHelper, which run commands regardless of --allowedTools.
+      # CLAUDE.md and AGENTS.md stay: the model reads them as data.
+      - name: Remove untrusted Claude config
+        run: rm -rf .claude .mcp.json
 
       - name: Fetch PR refs
         env:
@@ -136,9 +134,33 @@ jobs:
             cat .claude-review/diff-stat.txt
           } > .claude-review/context.md
 
+      # Build the CLI args here so a flag can never be read as the value of
+      # another flag. --model is emitted only when the input is non-empty.
+      - name: Build Claude args
+        id: claude-args
+        env:
+          MODEL: ${{ inputs.model }}
+        run: |
+          if [ -n "$MODEL" ] && ! [[ "$MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._:/-]*$ ]]; then
+            echo "Invalid model input."
+            exit 1
+          fi
+          schema='{"type":"object","properties":{"verdict":{"type":"string","enum":["no_blocking_findings","review_recommended","action_required"]},"review_markdown":{"type":"string"}},"required":["verdict","review_markdown"],"additionalProperties":false}'
+          {
+            echo 'args<<CLAUDE_ARGS_EOF'
+            if [ -n "$MODEL" ]; then
+              echo "--model $MODEL"
+            fi
+            echo '--permission-mode default'
+            echo '--allowedTools "Read,Glob,Grep"'
+            echo '--disallowedTools "Read(//proc/**),Read(//home/**),Read(//run/**),Read(.git/**),Read(**/.git/**),Grep(//proc/**),Grep(//home/**),Grep(//run/**),Grep(.git/**),Grep(**/.git/**),Glob(//proc/**),Glob(//home/**),Glob(//run/**),Glob(.git/**),Glob(**/.git/**)"'
+            echo "--json-schema '$schema'"
+            echo 'CLAUDE_ARGS_EOF'
+          } >> "$GITHUB_OUTPUT"
+
       - name: Run Claude review
         id: run-claude
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
@@ -172,7 +194,13 @@ jobs:
             6. Deployment or CI/CD risk when workflows, Dockerfiles, or infrastructure change.
 
             Do not comment on formatting that deterministic tools catch, subjective
-            style, speculative rewrites, or unrelated existing code.
+            style, or speculative rewrites.
+
+            Every finding must cite a file and a line from the diff. A guess based
+            on a name or a filename is not a finding. Do not report it.
+
+            If a problem is in code that the PR did not touch, mark it
+            `Pre-existing`. Report it only if it affects the changed behavior.
 
             Return your answer as structured output with two fields.
 
@@ -187,11 +215,18 @@ jobs:
 
             ### Findings
 
+            Open this section with the number of findings, for example
+            "3 findings: 1 P1, 2 P2." If you found none, write "No findings." and
+            stop. Do not add observations to fill the section.
+
             Use this format for every finding:
 
             #### [P1] Short Title
             File: path/to/file.py
-            Lines: 10-15 if known
+            Lines: 10-15
+
+            For a pre-existing problem, use `[Pre-existing]` in place of the
+            severity, for example `#### [Pre-existing] Short Title`.
 
             Explain the issue, why it matters, and the smallest reasonable fix.
 
@@ -208,21 +243,15 @@ jobs:
             - `P0`: exploitable security issue, data loss, production outage, or secret exposure.
             - `P1`: likely bug/security/regression risk that should be fixed before merge.
             - `P2`: real issue that can be fixed soon but is not necessarily merge-blocking.
-            - `P3`: minor maintainability note.
+            - `P3`: minor maintainability note. Report at most three P3 findings.
+              If there are more, report none of the extra ones.
 
             Be concise, specific, and file-grounded. If you are unsure, say what
             evidence would confirm the issue.
           # --permission-mode default is load-bearing. The action runs in auto mode
-          # otherwise, where --allowedTools is advisory and other tool calls can still
-          # run. With it, anything no rule covers is denied, so the review genuinely
-          # cannot write files, run commands, or post to GitHub - this workflow owns
-          # the comment, not the model.
-          claude_args: |
-            --model ${{ inputs.model }}
-            --permission-mode default
-            --allowedTools "Read,Glob,Grep"
-            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["no_blocking_findings","review_recommended","action_required"]},"review_markdown":{"type":"string"}},"required":["verdict","review_markdown"],"additionalProperties":false}'
-            ${{ inputs.claude-args }}
+          # otherwise, where --allowedTools is advisory. The args come from the
+          # "Build Claude args" step. This workflow owns the comment, not the model.
+          claude_args: ${{ steps.claude-args.outputs.args }}
 
       - name: Read verdict
         id: verdict
@@ -231,9 +260,25 @@ jobs:
           OUTPUT: ${{ steps.run-claude.outputs.structured_output }}
         run: |
           verdict=$(printf '%s' "$OUTPUT" | jq -r '.verdict // empty')
+          case "$verdict" in
+            action_required|no_blocking_findings|review_recommended) ;;
+            *) echo "Invalid verdict: $verdict"; exit 1 ;;
+          esac
           echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
           printf '%s' "$OUTPUT" | jq -r '.review_markdown // empty' > .claude-review/review.md
           echo "Verdict: ${verdict:-<none>}"
+
+      # Defence in depth. A leak must be loud: redact, then fail the job.
+      - name: Check review for leaked secrets
+        if: steps.verdict.outputs.verdict != ''
+        env:
+          SECRET_VALUE: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$SECRET_VALUE" ] && grep -qF -- "$SECRET_VALUE" .claude-review/review.md; then
+            python3 -c 'import os; v = os.environ["SECRET_VALUE"]; f = ".claude-review/review.md"; t = open(f).read().replace(v, "[REDACTED]"); open(f, "w").write(t)'
+            echo "::error::The review contained the ANTHROPIC_API_KEY value. The review was not posted."
+            exit 1
+          fi
 
       - name: Post review comment
         if: steps.verdict.outputs.verdict != ''
@@ -277,12 +322,16 @@ jobs:
         env:
           VERDICT: ${{ steps.verdict.outputs.verdict }}
         run: |
-          if [ -z "$VERDICT" ]; then
-            echo "No verdict was produced. Failing because blocking is enabled."
-            exit 1
-          fi
-          if [ "$VERDICT" = "action_required" ]; then
-            echo "Claude verdict: action_required."
-            exit 1
-          fi
-          echo "Claude verdict does not require blocking: $VERDICT"
+          case "$VERDICT" in
+            action_required)
+              echo "Claude verdict: action_required."
+              exit 1
+              ;;
+            no_blocking_findings|review_recommended)
+              echo "Claude verdict does not require blocking: $VERDICT"
+              ;;
+            *)
+              echo "Invalid or missing verdict: '$VERDICT'. Failing because blocking is enabled."
+              exit 1
+              ;;
+          esac

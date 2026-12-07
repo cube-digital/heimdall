@@ -16,7 +16,7 @@ Project PR
   -> central reusable claude-pr-review.yml
   -> anthropics/claude-code-action
   -> Claude reads AGENTS.md, review policy, PR diff
-  -> Claude posts one sticky PR review comment
+  -> the workflow posts one sticky PR review comment
   -> optional blocking check for P0/P1 findings
 ```
 
@@ -47,14 +47,24 @@ permissions:
   contents: read
   pull-requests: write
   issues: write
+  id-token: write
 ```
 
-The central workflow uses:
+`id-token: write` is required. A reusable workflow cannot have more
+permissions than its caller.
 
-```yaml
-sandbox: read-only
-safety-strategy: drop-sudo
+The central workflow uses these Claude CLI controls:
+
+```text
+--permission-mode default
+--allowedTools "Read,Glob,Grep"
+--disallowedTools (Read, Grep, and Glob on /proc, /home, /run, and .git)
 ```
+
+The model cannot write files, run commands, or post to GitHub. The workflow
+posts the comment. The workflow removes `.claude` and `.mcp.json` from the PR
+checkout before the review. It fails the job if the review contains the
+`ANTHROPIC_API_KEY` value.
 
 Do not expose deployment secrets to this workflow. Keep review separate from release.
 
