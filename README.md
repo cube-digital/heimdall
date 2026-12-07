@@ -16,7 +16,7 @@ This repository is intended to be versioned and consumed by application reposito
 ```text
 .github/workflows/
   python-django-ci.yml       Reusable CI for Django/DRF backends
-  codex-pr-review.yml        Reusable custom Codex PR review agent
+  claude-pr-review.yml        Reusable custom Claude PR review agent
   security.yml               Reusable dependency/SAST/filesystem security gate
   docker-ecs-release.yml     Reusable Docker build, push, attestation, ECS release
   rust-ci.yml                Reusable CI for Rust: rustfmt, clippy, tests, cargo-deny
@@ -25,7 +25,7 @@ This repository is intended to be versioned and consumed by application reposito
 
 docs/
   rulesets.md                Recommended GitHub branch/tag rules
-  codex-pr-agents.md         How custom Codex PR agents work
+  claude-pr-agents.md         How custom Claude PR agents work
   heimdall/              Guides copied into project repos during onboarding
     onboarding.md              Dispatcher: order to read/use the guides below
     QA_TEST_GENERATION_GUIDE.md  How to analyze a repo and generate real tests
@@ -60,21 +60,21 @@ jobs:
 
 The platform owns the process. The project owns the commands, domain instructions, deploy targets, and exceptions.
 
-## Custom Codex PR Review
+## Custom Claude PR Review
 
 Projects can opt into a custom AI review agent:
 
 ```yaml
 jobs:
-  codex-review:
-    uses: cube-digital/heimdall/.github/workflows/codex-pr-review.yml@v1
+  claude-review:
+    uses: cube-digital/heimdall/.github/workflows/claude-pr-review.yml@v1
     with:
       instructions-file: AGENTS.md
-      review-policy-file: .github/codex/review-policy.yml
+      review-policy-file: .github/claude/review-policy.yml
       review-profile: strict-backend
       blocking: false
     secrets:
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
 Start with `blocking: false`. Promote to blocking only after the team has measured useful findings versus noise.

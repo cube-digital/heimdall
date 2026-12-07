@@ -31,7 +31,7 @@ on:
       # Teams that worry about a newly published advisory breaking CI overnight
       # can pass `check licenses bans sources` and run advisories on a
       # schedule instead. This is the same advisory-first posture this repo
-      # uses for Codex review and Scorecard.
+      # uses for Claude review and Scorecard.
       deny-args:
         description: cargo-deny arguments, e.g. `check licenses bans sources`. Empty string skips the dependency policy gate.
         required: false
