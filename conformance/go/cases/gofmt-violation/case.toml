@@ -1,0 +1,9 @@
+id = "gofmt-violation"
+description = "Misformatted Go source must be rejected by golangci-lint fmt (gofmt gate)"
+gate = "gofmt"
+tier = "A"
+
+[[check]]
+cmd = "golangci-lint fmt --diff"
+expect = "fail"
+expect_output = "(?m)^(---|\\+\\+\\+|diff) "
