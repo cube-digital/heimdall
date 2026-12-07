@@ -8,3 +8,5 @@ tmp/
 conformance/**/target/
 conformance/*/cases/*/Cargo.lock
 !conformance/rust/cases/clean/Cargo.lock
+
+.claude/worktrees/
