@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "github>cube-digital/the-guardian//policies/renovate-base.json"
+    "github>cube-digital/heimdall//policies/renovate-base.json"
   ],
   "ignorePaths": [
     "conformance/**"

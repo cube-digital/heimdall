@@ -1,10 +1,10 @@
 # Wrapper Generation Guide
 
-<!-- platform-guide-version: v1 | source: cube-digital/the-guardian, docs/the-guardian/WRAPPER_GENERATION_GUIDE.md -->
+<!-- platform-guide-version: v1 | source: cube-digital/heimdall, docs/heimdall/WRAPPER_GENERATION_GUIDE.md -->
 
 Use this prompt in an AI model session that has full access to the target repository.
 
-The purpose of this guide is to onboard any new or existing project into The Guardian, the centralized engineering platform. It should generate the project-side wrapper files, project-specific agent instructions, a review policy, and CI wiring for the tests that exist in the repository.
+The purpose of this guide is to onboard any new or existing project into Heimdall, the centralized engineering platform. It should generate the project-side wrapper files, project-specific agent instructions, a review policy, and CI wiring for the tests that exist in the repository.
 
 The CI pipeline should run committed tests, not hidden runtime-generated tests. Runtime agents may suggest additional tests, but merge gates should use tests that humans can review.
 
@@ -13,7 +13,7 @@ The CI pipeline should run committed tests, not hidden runtime-generated tests. 
 The reusable platform repository is:
 
 ```text
-cube-digital/the-guardian
+cube-digital/heimdall
 ```
 
 Use that exact name in every `uses:` reference you generate. Do not substitute a different organization, and do not guess at a fork or mirror.
@@ -22,12 +22,12 @@ Use that exact name in every `uses:` reference you generate. Do not substitute a
 
 The project repository is the execution environment.
 
-The central `the-guardian` repository is the reusable instruction library.
+The central `heimdall` repository is the reusable instruction library.
 
 When a project workflow contains:
 
 ```yaml
-uses: cube-digital/the-guardian/.github/workflows/<workflow>.yml@v1
+uses: cube-digital/heimdall/.github/workflows/<workflow>.yml@v1
 ```
 
 GitHub loads the workflow definition from the central repository, but the workflow runs in the project repository context:
@@ -355,7 +355,7 @@ permissions:
 jobs:
   codex-review:
     if: github.event.pull_request.draft == false
-    uses: cube-digital/the-guardian/.github/workflows/codex-pr-review.yml@v1
+    uses: cube-digital/heimdall/.github/workflows/codex-pr-review.yml@v1
     with:
       instructions-file: AGENTS.md
       review-policy-file: .github/codex/review-policy.yml
@@ -400,7 +400,7 @@ permissions:
 
 jobs:
   ci:
-    uses: cube-digital/the-guardian/.github/workflows/python-django-ci.yml@v1
+    uses: cube-digital/heimdall/.github/workflows/python-django-ci.yml@v1
     with:
       python-version: "<detected-python-version>"
       install-command: "<detected install command>"
@@ -444,7 +444,7 @@ permissions:
 
 jobs:
   security:
-    uses: cube-digital/the-guardian/.github/workflows/security.yml@v1
+    uses: cube-digital/heimdall/.github/workflows/security.yml@v1
     with:
       codeql-languages: '["javascript-typescript"]'
       dependency-review-config: .github/policies/dependency-review.yml
@@ -490,7 +490,7 @@ permissions:
 
 jobs:
   scorecard:
-    uses: cube-digital/the-guardian/.github/workflows/scorecard.yml@v1
+    uses: cube-digital/heimdall/.github/workflows/scorecard.yml@v1
 ```
 
 ### Deployment
@@ -554,7 +554,7 @@ Use:
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "github>cube-digital/the-guardian//policies/renovate-base.json"
+    "github>cube-digital/heimdall//policies/renovate-base.json"
   ]
 }
 ```
@@ -570,7 +570,7 @@ After creating files:
 3. Search for stale or wrong platform names:
 
 ```bash
-rg -n "Qodo|qodo|CodeRabbit|coderabbit|engineering-platform|reusable-ai-review|reusable-python|reusable-security|reusable-docker|trivy-scan-path|package-manager|coverage-command|ai-pr-review\.yml|AI_PROVIDER_API_KEY|ai-review/review-policy" .
+rg -n "Qodo|qodo|CodeRabbit|coderabbit|engineering-platform|reusable-ai-review|reusable-python|reusable-security|reusable-docker|trivy-scan-path|package-manager|coverage-command|ai-pr-review\.yml|AI_PROVIDER_API_KEY|ai-review/review-policy|the-guardian|The Guardian" .
 ```
 
 4. Search for placeholders:
@@ -579,7 +579,7 @@ rg -n "Qodo|qodo|CodeRabbit|coderabbit|engineering-platform|reusable-ai-review|r
 rg -n "<project|<detected|<real|your-org" .github AGENTS.md renovate.json
 ```
 
-Every `<project…>`, `<detected…>`, and `your-org` hit is an unfilled placeholder and must be replaced before the PR is opened. References to `cube-digital/the-guardian` are correct and should stay.
+Every `<project…>`, `<detected…>`, and `your-org` hit is an unfilled placeholder and must be replaced before the PR is opened. References to `cube-digital/heimdall` are correct and should stay.
 
 ## Final Response
 

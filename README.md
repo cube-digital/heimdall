@@ -1,4 +1,4 @@
-# The Guardian
+# Heimdall
 
 Central reusable automation for GitHub-hosted projects — the platform that guards what gets tested, reviewed, and deployed.
 
@@ -26,7 +26,7 @@ This repository is intended to be versioned and consumed by application reposito
 docs/
   rulesets.md                Recommended GitHub branch/tag rules
   codex-pr-agents.md         How custom Codex PR agents work
-  the-guardian/              Guides copied into project repos during onboarding
+  heimdall/              Guides copied into project repos during onboarding
     onboarding.md              Dispatcher: order to read/use the guides below
     QA_TEST_GENERATION_GUIDE.md  How to analyze a repo and generate real tests
     WRAPPER_GENERATION_GUIDE.md  How to generate project-side CI/AGENTS.md wrappers
@@ -49,7 +49,7 @@ Application repositories should keep thin wrapper workflows:
 ```yaml
 jobs:
   ci:
-    uses: cube-digital/the-guardian/.github/workflows/python-django-ci.yml@v1
+    uses: cube-digital/heimdall/.github/workflows/python-django-ci.yml@v1
     with:
       python-version: "3.13"
       install-command: uv sync --frozen
@@ -67,7 +67,7 @@ Projects can opt into a custom AI review agent:
 ```yaml
 jobs:
   codex-review:
-    uses: cube-digital/the-guardian/.github/workflows/codex-pr-review.yml@v1
+    uses: cube-digital/heimdall/.github/workflows/codex-pr-review.yml@v1
     with:
       instructions-file: AGENTS.md
       review-policy-file: .github/codex/review-policy.yml
@@ -96,7 +96,7 @@ git push origin v1.0.0
 Projects should consume pinned tags:
 
 ```yaml
-uses: cube-digital/the-guardian/.github/workflows/python-django-ci.yml@v1.0.0
+uses: cube-digital/heimdall/.github/workflows/python-django-ci.yml@v1.0.0
 ```
 
 For fast internal iteration, projects may temporarily consume `@main`, but production repositories should pin a release tag.

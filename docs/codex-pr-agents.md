@@ -1,6 +1,6 @@
 # Custom Codex PR Agents
 
-The Guardian supports a custom AI code review layer using `openai/codex-action`.
+Heimdall supports a custom AI code review layer using `openai/codex-action`.
 
 The goal is to keep the review agent customizable:
 
