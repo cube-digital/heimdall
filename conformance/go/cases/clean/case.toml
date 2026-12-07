@@ -1,6 +1,7 @@
 id = "clean"
 description = "A formatted, vetted, tested Go module must pass every gate. This is the false-positive guard."
 gate = "all"
+tier = "A"
 
 [[check]]
 cmd = "golangci-lint fmt --diff"
