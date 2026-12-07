@@ -64,8 +64,8 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Validate renovate-base.json
-        run: npx --yes --package renovate -- renovate-config-validator policies/renovate-base.json
+      - name: Validate Renovate configs
+        run: npx --yes --package renovate -- renovate-config-validator policies/renovate-base.json renovate.json
 
   rust-ci-positive-control:
     name: Rust CI positive control
@@ -75,8 +75,16 @@ jobs:
     with:
       working-directory: conformance/rust/cases/clean
 
+  go-ci-positive-control:
+    name: Go CI positive control
+    # Calls the shipped reusable workflow with its real defaults against the known-good case.
+    # Do not pass command overrides. If go-ci.yml loses a gate or breaks a default, this job goes red.
+    uses: ./.github/workflows/go-ci.yml
+    with:
+      working-directory: conformance/go/cases/clean
+
   conformance:
-    name: Rust conformance suite
+    name: Conformance suite (Rust and Go)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -101,8 +109,21 @@ jobs:
         with:
           tool: cargo-deny
 
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+
+      # Without these tools every Go case would SKIP. --no-skip makes that fail the job.
+      - name: Install golangci-lint
+        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+
       - name: Run conformance runner
-        run: python3 conformance/run.py --no-skip --expect-cases 6
+        run: python3 conformance/run.py --no-skip --expect-cases 13
 
       - name: Run conformance runner tests
         run: python3 conformance/test_run.py

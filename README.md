@@ -20,6 +20,7 @@ This repository is intended to be versioned and consumed by application reposito
   security.yml               Reusable dependency/SAST/filesystem security gate
   docker-ecs-release.yml     Reusable Docker build, push, attestation, ECS release
   rust-ci.yml                Reusable CI for Rust: rustfmt, clippy, tests, cargo-deny
+  go-ci.yml                  Reusable CI for Go: golangci-lint fmt, go vet, golangci-lint, tests, race tests, govulncheck
   scorecard.yml              Reusable scheduled OpenSSF Scorecard workflow
 
 docs/
@@ -33,6 +34,7 @@ docs/
 conformance/
   run.py                     Runner for the conformance suite
   rust/cases/<case>/         Fixture crates that each CI gate must accept or reject
+  go/cases/<case>/           Fixture Go modules that each CI gate must accept or reject
                              (see conformance/README.md)
 
 policies/
