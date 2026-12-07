@@ -1,0 +1,8 @@
+id = "vuln-unreachable"
+description = "a vulnerable module whose vulnerable function is never called must pass govulncheck"
+gate = "govulncheck"
+tier = "A"
+
+[[check]]
+cmd = "govulncheck ./..."
+expect = "pass"
