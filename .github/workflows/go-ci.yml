@@ -73,7 +73,10 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: ${{ inputs.go-version }}
-          cache-dependency-path: ${{ inputs.working-directory || '.' }}/go.sum
+          # go.mod always exists. go.sum is absent in dependency-free modules.
+          cache-dependency-path: |
+            ${{ inputs.working-directory || '.' }}/go.mod
+            ${{ inputs.working-directory || '.' }}/go.sum
 
       # This step installs the binary only. It does not run the linter.
       # The action golangci/golangci-lint-action runs the linter itself, so
@@ -123,10 +126,13 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: ${{ inputs.go-version }}
-          cache-dependency-path: ${{ inputs.working-directory || '.' }}/go.sum
+          # go.mod always exists. go.sum is absent in dependency-free modules.
+          cache-dependency-path: |
+            ${{ inputs.working-directory || '.' }}/go.mod
+            ${{ inputs.working-directory || '.' }}/go.sum
 
       - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
 
       - name: Run govulncheck
         run: ${{ inputs.vuln-command }}
