@@ -67,7 +67,7 @@ Projects can opt into a custom AI review agent:
 ```yaml
 jobs:
   claude-review:
-    uses: cube-digital/heimdall/.github/workflows/claude-pr-review.yml@v1
+    uses: cube-digital/heimdall/.github/workflows/claude-pr-review.yml@v2.0.0
     with:
       instructions-file: AGENTS.md
       review-policy-file: .github/claude/review-policy.yml
@@ -78,6 +78,17 @@ jobs:
 ```
 
 Start with `blocking: false`. Promote to blocking only after the team has measured useful findings versus noise.
+
+## Upgrading from v1
+
+`v2.0.0` has breaking changes to the workflow surface:
+
+- `codex-pr-review.yml` is now `claude-pr-review.yml`.
+- The secret `OPENAI_API_KEY` is now `ANTHROPIC_API_KEY`.
+- The default of `review-policy-file` moved from `.github/codex/review-policy.yml` to `.github/claude/review-policy.yml`. A project that keeps the old path gets no policy, and no error. Move the file or set `review-policy-file` explicitly.
+- Callers must grant `id-token: write`.
+
+`v1` remains available and unchanged for projects that are not ready to move.
 
 ## Action Pinning Policy
 
