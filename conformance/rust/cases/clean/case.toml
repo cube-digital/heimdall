@@ -4,15 +4,15 @@ gate = "all"
 tier = "A"
 
 [[check]]
-cmd = "cargo fmt --check"
+cmd = "cargo fmt --all --check"
 expect = "pass"
 
 [[check]]
-cmd = "cargo clippy --quiet --all-targets -- -D warnings"
+cmd = "cargo clippy --all-targets --all-features -- -D warnings"
 expect = "pass"
 
 [[check]]
-cmd = "cargo test --quiet"
+cmd = "cargo test --locked --all-features"
 expect = "pass"
 
 [[check]]

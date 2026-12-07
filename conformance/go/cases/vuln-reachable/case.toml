@@ -1,0 +1,9 @@
+id = "vuln-reachable"
+description = "a reachable call into a module with a Go advisory must be rejected by govulncheck"
+gate = "govulncheck"
+tier = "A"
+
+[[check]]
+cmd = "govulncheck ./..."
+expect = "fail"
+expect_output = "GO-[0-9]{4}-[0-9]{4}"

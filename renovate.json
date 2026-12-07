@@ -1,5 +1,35 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>cube-digital/the-guardian//policies/renovate-base.json"],
-  "ignorePaths": ["conformance/**"]
+  "extends": [
+    "github>cube-digital/the-guardian//policies/renovate-base.json"
+  ],
+  "ignorePaths": [
+    "conformance/**"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track the golangci-lint version pinned in go-ci.yml and self-check.yml. Key is managerFilePatterns, not fileMatch: current Renovate (45.x, what CI resolves) requires it. An old cached npx Renovate (37.x) rejects it. Clear the npx cache, do not change the key.",
+      "matchStrings": [
+        "go install github\\.com/golangci/golangci-lint/v2/cmd/golangci-lint@(?<currentValue>v[0-9][^\\s]*)"
+      ],
+      "datasourceTemplate": "go",
+      "depNameTemplate": "github.com/golangci/golangci-lint/v2",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/(go-ci|self-check)\\.yml$/"
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "Track the govulncheck version pinned in go-ci.yml and self-check.yml. Key is managerFilePatterns, not fileMatch: current Renovate (45.x, what CI resolves) requires it. An old cached npx Renovate (37.x) rejects it. Clear the npx cache, do not change the key.",
+      "matchStrings": [
+        "go install golang\\.org/x/vuln/cmd/govulncheck@(?<currentValue>v[0-9][^\\s]*)"
+      ],
+      "datasourceTemplate": "go",
+      "depNameTemplate": "golang.org/x/vuln",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/(go-ci|self-check)\\.yml$/"
+      ]
+    }
+  ]
 }

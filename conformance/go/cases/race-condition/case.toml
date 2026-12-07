@@ -1,0 +1,13 @@
+id = "race-condition"
+description = "A data race is invisible to plain go test and must be caught by go test -race"
+gate = "race"
+tier = "A"
+
+[[check]]
+cmd = "go test ./..."
+expect = "pass"
+
+[[check]]
+cmd = "go test -race ./..."
+expect = "fail"
+expect_output = "WARNING: DATA RACE"
